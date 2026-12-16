@@ -3,7 +3,7 @@
 # Asks before `git checkout -- <file>` / `git restore <file>`, which silently wipe uncommitted changes.
 #
 # 为什么要有：AI 想「撤销自己刚改的一小处」，跑了 git checkout -- 文件，
-#   结果同一文件里另一个 AI 半天的未提交改动被一起抹回原样。这类改动不进 reflog、不进 stash，几乎救不回来。
+#   结果同一文件里开发 AI 半天的未提交改动被一起抹回原样。这类改动不进 reflog、不进 stash，几乎救不回来。
 #
 # 放行：切分支 / 建分支（-b -B --orphan --track -t）、只动暂存区的 git restore --staged。
 # 前置闸：只认「分段后段首就是 git checkout / restore」，避免误伤提交说明、echo 里的同样字样。
