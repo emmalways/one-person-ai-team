@@ -12,6 +12,7 @@
 | [method/](method/) | 方法论：四阶段开发流程、什么事必须先问人、怎么防 AI 瞎编、AI 汇报怎么写才看得懂 |
 | [hooks/](hooks/README.zh-CN.md) | 10 个可直接装进 Claude Code 的防护脚本，附安装方法、配置项、自测 |
 | [incidents/](incidents/README.zh-CN.md) | 12 起事故复盘：每条规矩是被哪次事故逼出来的 |
+| [articles/](articles/launch-post.zh-CN.md) | 发布文章：我不会写代码，却让 AI 撑起了三个线上项目 |
 
 ## 核心思路（五句话）
 

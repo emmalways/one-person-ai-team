@@ -12,6 +12,7 @@ This repository is not a collection of prompt tricks. It is the set of guardrail
 | [method/](method/) | The method: a four-stage workflow, what the AI must always ask first, how to stop it from making things up, how to make its reports readable |
 | [hooks/](hooks/) | 10 guard scripts you can drop into Claude Code, with install steps, config and self-tests |
 | [incidents/](incidents/) | 12 incident write-ups: which failure forced each rule into existence |
+| [articles/](articles/launch-post.en.md) | Launch post: I can't code, yet AI runs three production projects for me |
 
 ## The core idea in five sentences
 
