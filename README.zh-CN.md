@@ -1,6 +1,6 @@
 # one-person-ai-team · 一个人 + AI = 一支研发团队
 
-> 中文 | English（翻译中）
+> 中文 | [English](README.md)
 
 一个没有代码背景的负责人，靠 Claude Code 同时推进三个线上项目的开发、测试、部署与运维。
 这个仓库公开的不是「提示词技巧」，而是让 AI 团队**不闯祸、可托付**的那套规矩，以及每条规矩背后的真实事故。
@@ -10,8 +10,8 @@
 | 目录 | 内容 |
 |---|---|
 | [method/](method/) | 方法论：四阶段开发流程、什么事必须先问人、怎么防 AI 瞎编、AI 汇报怎么写才看得懂 |
-| [hooks/](hooks/) | 10 个可直接装进 Claude Code 的防护脚本，附安装方法、配置项、自测 |
-| [incidents/](incidents/) | 12 起事故复盘：每条规矩是被哪次事故逼出来的 |
+| [hooks/](hooks/README.zh-CN.md) | 10 个可直接装进 Claude Code 的防护脚本，附安装方法、配置项、自测 |
+| [incidents/](incidents/README.zh-CN.md) | 12 起事故复盘：每条规矩是被哪次事故逼出来的 |
 
 ## 核心思路（五句话）
 
@@ -45,7 +45,7 @@
 | check-defeatist-deflection | AI 被质疑后撂挑子、宣布收工 |
 | check-no-decide-phrasing | AI 用「除非你反对就默认执行」替人做决定 |
 
-安装与配置见 [hooks/README.md](hooks/README.md)。
+安装与配置见 [hooks/README.zh-CN.md](hooks/README.zh-CN.md)。
 
 ## 适合谁
 

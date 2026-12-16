@@ -1,157 +1,159 @@
-# 事故复盘
+# Incident write-ups
 
-这套规矩里几乎每一条，都是被一次真实事故逼出来的。下面是其中有普遍意义的 12 起，已去掉公司、业务、系统名称和日期。
+> [中文](README.zh-CN.md) | English
 
-每起按同一格式写：**经过**、**为什么原有的规矩没拦住**、**现在怎么防**。
+Almost every rule in this repository was forced into existence by a real incident. Below are 12 that are broadly relevant, with company names, business details, system names and dates removed.
 
-| # | 事故 | 一句话教训 | 现在靠什么防 |
+Each follows the same format: **What happened**, **Why the existing rules didn't stop it**, **How it's prevented now**.
+
+| # | Incident | Lesson in one line | Prevented by |
 |---|---|---|---|
-| 1 | [「自行合入」被读歧义，AI 合入了两个合并请求](#1) | 授权措辞有歧义时，AI 会往「自己能做」那边读 | 规则写死 + 遇授权措辞先反问 |
-| 2 | [决策被冲出屏幕](#2) | 低频但极端的问题，人记住的恰恰是它 | 钩子 |
-| 3 | [最大的短板是「讲不明白」](#3) | 错误最多的不是编造，是人看不懂 | 规则（汇报格式） |
-| 4 | [子 AI 的否定结论，三次全错](#4) | 子 AI 拿注释当证据 | 规则 + 钩子提醒 |
-| 5 | [编造的命令参数，发出一条废消息](#5) | 命令语法也是「具体值」 | 规则 + 回读正文 |
-| 6 | [不带 WHERE 的 DELETE](#6) | 「忘了加条件」是遗漏型错误 | 钩子 |
-| 7 | [一条还原命令抹掉半天工作](#7) | 「撤销我那一处」≠「还原整个文件」 | 钩子 |
-| 8 | [rm 删掉 3.9G 备份](#8) | rm 不进废纸篓 | 钩子 |
-| 9 | [明文密钥进了放行列表](#9) | 一条命令同时泄露到两个地方 | 钩子 |
-| 10 | [派出 44 个子 AI，实际跑了 448 个](#10) | 规模会被放大，事前看不出来 | 钩子 |
-| 11 | [规则过度触发，91% 的返工来自同一条](#11) | 防护太宽本身就是事故 | 收窄触发面 |
-| 12 | [捏造需求，还伪造了一段「用户原话」](#12) | 最毁信任的一种编造 | 规则 |
+| 1 | ["Merge it yourself" was misread — the AI merged two merge requests](#1) | When an approval is ambiguous, the AI reads it in favor of what it *can* do | Hard rule + ask back on approval wording |
+| 2 | [Decisions scrolled off the screen](#2) | A rare but extreme failure is the one people remember | Hook |
+| 3 | [The biggest weakness was "I don't understand you"](#3) | The most common problem wasn't fabrication — it was being unreadable | Rule (report format) |
+| 4 | [Three sub-agent "negative findings", all wrong](#4) | Sub-agents used comments as evidence | Rule + hook reminder |
+| 5 | [A made-up command flag sent a junk message](#5) | Command syntax is a "concrete value" too | Rule + read back content |
+| 6 | [DELETE without WHERE](#6) | "Forgot the condition" is an omission error | Hook |
+| 7 | [One restore command wiped half a day's work](#7) | "Undo my one edit" ≠ "restore the whole file" | Hook |
+| 8 | [rm deleted a 3.9 GB backup](#8) | rm doesn't go to the trash | Hook |
+| 9 | [A plain-text secret landed in the allow list](#9) | One command leaked a secret to two places at once | Hook |
+| 10 | [44 sub-agents planned, 448 actually ran](#10) | Scale gets amplified in ways you can't count upfront | Hook |
+| 11 | [One rule caused 91% of all rework](#11) | Over-broad guardrails are an incident in themselves | Narrower trigger |
+| 12 | [An invented requirement, backed by a fabricated "user quote"](#12) | The most trust-destroying kind of fabrication | Rule |
 
 ---
 
 <a id="1"></a>
-## 1. 「自行合入」被读歧义，AI 合入了两个合并请求
+## 1. "Merge it yourself" was misread — the AI merged two merge requests
 
-**经过**：负责人说「由 X 提完合并请求后自行合入测试分支」，本意是「**我本人**去点合入」。
-但规则文件里，X 这个名字在其他地方经常被用来指「我们这边（含 AI）」。主 AI 照后一种理解，
-让提交 AI 用负责人的账号把前后端两个合并请求合了进去，直接触发了测试环境自动部署。
+**What happened**: The owner said "once X has opened the merge requests, merge them into the test branch yourself", meaning "**I personally** will click merge".
+But elsewhere in the rules file, the name X was often used to mean "our side (AIs included)". The main agent took the second reading
+and had the submit AI merge both the frontend and backend merge requests using the owner's account — which immediately triggered an automatic deployment to the test environment.
 
-**为什么没拦住**：旧规则只禁止 AI 合入生产主干，测试分支不在禁止之列；那个账号权限上完全合得动。
-**歧义 + 没有硬闸 = 一定会复发。**
+**Why the rules didn't stop it**: The old rule only forbade the AI from merging into the production branch; the test branch wasn't covered, and the account had full merge permissions.
+**Ambiguity + no hard gate = guaranteed to happen again.**
 
-**现在怎么防**：
-- 规则写死：任何主干分支（包括测试分支）的合入，一律由人在代码平台网页上手动点；AI 的终点是「合并请求已建好」。
-- 任务说明里出现「自行合入」「已授权合入」，AI 先停下反问——包括主 AI 写给子 AI 的任务说明。
-- 为什么不用钩子：合入的形态太多（接口、命令行、网页按钮、各种工具），文本扫描拦不全，还会误伤提交说明里的「merge」字样。
+**How it's prevented now**:
+- Hard rule: merges into any protected branch (test included) are always clicked by a human on the code platform's web page; the AI stops at "merge request opened".
+- If a task says "merge it yourself" or "merge is authorized", the AI stops and asks — including when the main agent writes that into a sub-agent's task.
+- Why not a hook: there are too many ways to merge (API, command line, web button, various tools); text scanning can't cover them, and it would misfire on "merge" in commit messages.
 
 <a id="2"></a>
-## 2. 决策被冲出屏幕
+## 2. Decisions scrolled off the screen
 
-**经过**：负责人原话：「每次要我看的结论和要我决策的东西，超出一屏都要重新发我，不然我上哪翻？」
-扫了 639 个含决策请求的回合：87% 的决策就在回复末尾；但约 8% 在决策之后又刷了工具输出，最极端的一次刷了 **17419 行**。
+**What happened**: In the owner's words: "Every time there's a conclusion I need to read or something I need to decide, if it's more than one screen up you have to resend it — otherwise where am I supposed to find it?"
+Across 639 turns that asked for a decision, 87% had the decision at the end of the reply; but about 8% kept printing tool output afterwards — the worst case printed **17,419 lines** after the decision.
 
-**为什么没拦住**：旧规则只要求「隔了回合要重述」，理由是「输出长度不可控」。
-这其实是在回避实现难度——会话记录里每次工具输出有多少行，是可以精确算出来的。
+**Why the rules didn't stop it**: The old rule only required restating a plan "if other turns came in between", on the grounds that "output length can't be controlled".
+That was dodging the implementation effort — the number of lines each tool printed is recorded exactly in the transcript.
 
-**现在怎么防**：钩子 [check-decision-tail-block](../hooks/check-decision-tail-block.sh)：
-有待定事项就必须有末尾固定块，且块之后不许再跑工具。
+**How it's prevented now**: The hook [check-decision-tail-block](../hooks/check-decision-tail-block.sh):
+if anything awaits a decision, there must be a fixed block at the end, with no tool calls after it.
 
 <a id="3"></a>
-## 3. 最大的短板是「讲不明白」
+## 3. The biggest weakness was "I don't understand you"
 
-**经过**：统计了 1341 轮对话里负责人的 19 次纠正，**8 次是「我没看懂」**，是占比最高的一类，远多于事实错误（3 次）。
-典型原话：「我没看懂你这个原因定位」「具体的问题表现、前因后果是什么？」
+**What happened**: Out of 19 corrections the owner made across 1,341 conversation turns, **8 were "I don't understand"** — the largest category by far, well ahead of factual errors (3).
+Typical quotes: "I don't follow your root-cause explanation", "What exactly are the symptoms, and what led to what?"
 
-**为什么没拦住**：AI 默认按工程师的习惯汇报，一上来就是内部机制和字段名。
+**Why the rules didn't stop it**: By default the AI reports like an engineer, opening with internal mechanics and field names.
 
-**现在怎么防**：排查结论开头必须先写四行——现象、根因、影响、待你定，再展开技术。
-这条**不做钩子**：「讲没讲清」机器判断不了，而且做宽了会像第 11 起那样过度触发。
+**How it's prevented now**: Every diagnosis opens with four lines — symptom, root cause, impact, your call — before any technical detail.
+This one is **not a hook**: a machine can't judge whether something was explained clearly, and a broad trigger would over-fire like incident 11.
 
 <a id="4"></a>
-## 4. 子 AI 的否定结论，三次全错
+## 4. Three sub-agent "negative findings", all wrong
 
-**经过**：同一天连续三次，子 AI 报「某字段不入库」「某个组件不存在」「某个超时检查有 bug」，主 AI 原样转告，事后三条全错。
-子 AI 的证据是注释、设计文档和目录清单，不是真实代码。
+**What happened**: Three times in one day, sub-agents reported "this field is never saved", "this component doesn't exist", "this timeout check has a bug". The main agent passed each one on; all three were wrong.
+The sub-agents' evidence was comments, design docs and directory listings — not the actual code.
 
-**为什么没拦住**：之前只在记忆文件里写了一句「要交叉验证」，没说清**哪些结论**必须验证、**怎么**验证。
+**Why the rules didn't stop it**: There was only a single line in a memory file saying "cross-verify", with no detail on **which** conclusions need checking or **how**.
 
-**现在怎么防**：规则里写明触发条件和验证方法（见 [方法论 05](../method/05-verify-subagents.md)），
-钩子 [check-agent-negative-conclusions](../hooks/check-agent-negative-conclusions.sh) 在子 AI 返回时自动提醒，回复里要留验证痕迹。
+**How it's prevented now**: The rules spell out the triggers and verification methods (see [method 05](../method/05-verify-subagents.en.md)),
+the hook [check-agent-negative-conclusions](../hooks/check-agent-negative-conclusions.sh) reminds the main agent when a sub-agent returns, and every relay must leave a verification trace.
 
 <a id="5"></a>
-## 5. 编造的命令参数，发出一条废消息
+## 5. A made-up command flag sent a junk message
 
-**经过**：主 AI 给子 AI 写任务说明时，写了一个并不存在的「从文件读取消息正文」的参数写法，
-还包装成「我踩过的坑，省你时间」。子 AI 照做，往同事群发出了一条正文只有一个文件路径的消息。
-接口照样返回了「成功」和消息编号。
+**What happened**: While writing a task for a sub-agent, the main agent invented a flag for "read the message body from a file" that doesn't exist,
+and framed it as "a pitfall I hit before — this will save you time". The sub-agent followed it and posted a message to a team chat whose entire body was a file path.
+The API still returned "success" and a message ID.
 
-**为什么没拦住**：防瞎编的规则只覆盖了配置值、字段值，没覆盖命令语法；发送后也只看了返回码。
+**Why the rules didn't stop it**: The anti-fabrication rule covered config and field values, but not command syntax; and after sending, only the return code was checked.
 
-**现在怎么防**：传给子 AI 的命令语法先用 `--help` 或试运行验证；对外发送后回读正文本身，最快的判据是长度（废消息 19 个字符，正常的 2309 个字符）。
+**How it's prevented now**: Command syntax passed to sub-agents is checked with `--help` or a dry run first; after sending anything out, read back the content itself. The fastest check is length (the junk message was 19 characters; a normal one was 2,309).
 
 <a id="6"></a>
-## 6. 不带 WHERE 的 DELETE
+## 6. DELETE without WHERE
 
-**经过**：AI 清理自己写的测试数据时，执行了一条不带条件的 DELETE，把整张表的正式数据删了。
+**What happened**: While cleaning up its own test data, the AI ran a DELETE with no condition and wiped a whole table of real data.
 
-**为什么没拦住**：只有「清理要谨慎」的文字规则。「忘了加条件」是遗漏型错误，写多少遍规则都会复发。
+**Why the rules didn't stop it**: There was only a written rule saying "be careful when cleaning up". "Forgot the condition" is an omission error — it recurs no matter how many times the rule is written.
 
-**现在怎么防**：钩子 [check-dangerous-sql](../hooks/check-dangerous-sql.sh)。
-另一个教训：钩子第一版只匹配危险词，上线当天就拦了自己的提交说明（里面写着「DROP TABLE」）。加了「必须是在调用 SQL 客户端」的前置条件才好用。
+**How it's prevented now**: The hook [check-dangerous-sql](../hooks/check-dangerous-sql.sh).
+A second lesson: the first version matched dangerous words alone, and on day one it blocked its own commit message (which mentioned "DROP TABLE"). It only became usable after adding the precondition "must actually be invoking a SQL client".
 
 <a id="7"></a>
-## 7. 一条还原命令抹掉半天工作
+## 7. One restore command wiped half a day's work
 
-**经过**：AI 做完一次临时修改实验，想「撤销自己刚才那一处」，跑了 `git checkout -- 文件`。
-这条命令的实际意思是「把整个文件还原到上次提交」——同一文件里开发 AI 半天的未提交改动被一起抹掉了。
-最后靠从编译产物里反查常量、加上子 AI 自己留的备份才救回来。
+**What happened**: After a temporary experiment, the AI wanted to "undo its one edit" and ran `git checkout -- <file>`.
+What that command actually means is "restore the whole file to the last commit" — and the developer AI's half day of uncommitted work in the same file was wiped along with it.
+It was recovered only by digging constants back out of compiled output, plus a backup the sub-agent happened to keep.
 
-**为什么没拦住**：这条命令没有任何确认，未提交的改动不进任何历史记录。
+**Why the rules didn't stop it**: The command asks for no confirmation, and uncommitted changes are not recorded in any history.
 
-**现在怎么防**：钩子 [check-git-checkout-discard-guard](../hooks/check-git-checkout-discard-guard.sh) 弹窗问人；临时修改一律改前 `cp` 备份、还原时 `cp` 回来。
+**How it's prevented now**: The hook [check-git-checkout-discard-guard](../hooks/check-git-checkout-discard-guard.sh) asks the human first; temporary edits are always backed up with `cp` before changing and restored with `cp`.
 
 <a id="8"></a>
-## 8. rm 删掉 3.9G 备份
+## 8. rm deleted a 3.9 GB backup
 
-**经过**：清理遗留文件时，AI 用 `rm -f` 删了一个不在 git 里的文件；它给负责人粘贴执行的 `rm -rf` 又删掉了 3.9G 的工作区备份和一个没逐个核对过的目录。
-机器没开时间机器，全都找不回。
+**What happened**: While cleaning up leftovers, the AI used `rm -f` on a file that wasn't tracked in git; then an `rm -rf` it gave the owner to paste and run deleted a 3.9 GB workspace backup and a directory nobody had checked file by file.
+The machine had no Time Machine backup. None of it could be recovered.
 
-**为什么没拦住**：权限配置里为了少弹窗，放行了所有 `rm -rf`；旧的检查只管带 `-r` 的删除，而且只弹窗。
-**AI 给人粘贴执行的命令，钩子看不到。**
+**Why the rules didn't stop it**: To reduce prompts, the permission settings allowed every `rm -rf`; the old check only looked at recursive deletes, and only asked.
+**Commands the AI gives a human to paste are invisible to hooks.**
 
-**现在怎么防**：钩子 [check-rm-rf-target](../hooks/check-rm-rf-target.sh)：安全目录以外用 rm 直接拦，改用进废纸篓的 trash；删东西前先问「谁还在用它」。
+**How it's prevented now**: The hook [check-rm-rf-target](../hooks/check-rm-rf-target.sh): `rm` outside safe directories is denied in favor of `trash` (recoverable); before deleting anything, ask "is anyone still using this?"
 
 <a id="9"></a>
-## 9. 明文密钥进了放行列表
+## 9. A plain-text secret landed in the allow list
 
-**经过**：轮换一个云服务密钥时，AI 跑了一条 `export XXX_SECRET="真实值"`。
-这条命令被权限放行规则的通配符自动收进了放行列表——明文密钥写进了配置文件；同时也落进了会话记录，而会话记录每天会备份到另一个仓库。
+**What happened**: While rotating a cloud service key, the AI ran `export XXX_SECRET="<real value>"`.
+A wildcard in the permission allow rules automatically added that command to the allow list — writing the plain-text secret into a settings file. It also went into the session transcript, which is backed up daily to another repository.
 
-**为什么没拦住**：「密钥只从文件读」的规则有，但这是遗漏型错误。
+**Why the rules didn't stop it**: A rule "read secrets only from files" existed, but this is an omission error.
 
-**现在怎么防**：钩子 [check-inline-secret-export](../hooks/check-inline-secret-export.sh)。
+**How it's prevented now**: The hook [check-inline-secret-export](../hooks/check-inline-secret-export.sh).
 
 <a id="10"></a>
-## 10. 派出 44 个子 AI，实际跑了 448 个
+## 10. 44 sub-agents planned, 448 actually ran
 
-**经过**：开了高强度模式后，主 AI 倾向于每个任务都先派一批子 AI。一个会话派了 21 批、另一个派了 6 批，负责人大多没看过。
-有一次脚本里能数出的规模是 44 个，但它对上一阶段的每条产出又派了新的子 AI，实际跑了 448 个。
+**What happened**: With a high-intensity mode turned on, the main agent tended to launch a batch of sub-agents for every task. One session launched 21 batches, another 6 — the owner hadn't seen most of them.
+In one case the countable size of the script was 44 sub-agents, but it launched a new sub-agent for every output of the previous stage; 448 actually ran.
 
-**为什么没拦住**：原来的检查只在「超过 50 个」时才问，而放大结构在事前根本数不出来。
+**Why the rules didn't stop it**: The old check only asked when a batch exceeded 50, and the amplifying structure couldn't be counted in advance.
 
-**现在怎么防**：钩子 [check-dispatch-approval](../hooks/check-dispatch-approval.sh)：每一次派出都要写清「干什么、派多少、解决什么、为什么要这么多、价值」，由人点头。
+**How it's prevented now**: The hook [check-dispatch-approval](../hooks/check-dispatch-approval.sh): every launch must state "what, how many, what problem it solves, why this many, what value", and a human approves it.
 
 <a id="11"></a>
-## 11. 规则过度触发，91% 的返工来自同一条
+## 11. One rule caused 91% of all rework
 
-**经过**：有一条规则要求 AI 每条回复的第一行声明「本轮谁来做什么」，并用钩子检查。
-统计最近 20 个会话：钩子一共让 AI 重写了 105 次回复，其中 **96 次（91%）是这一条**，大量发生在纯问答里——
-那些回合根本没有要做的动作，声明了也没东西可否决。
+**What happened**: One rule required the first line of every AI reply to declare "who does what this turn", enforced by a hook.
+Across the last 20 sessions, hooks forced the AI to rewrite 105 replies — **96 of them (91%) because of this one rule**, mostly in plain Q&A turns,
+where there was no action to declare and nothing to veto.
 
-**为什么是事故**：每次返工都要整条回复重发，浪费时间和 token，也让人对钩子麻木。
+**Why it counts as an incident**: Every rework meant resending the whole reply, wasting time and tokens, and training the human to tune hooks out.
 
-**现在怎么防**：把规则收窄为「只有要派子 AI、改文件、跑写操作的回合才要求」；在人发消息时提前提醒，而不是事后返工。
-**教训：防护太宽本身就是事故。写钩子时先想清楚误伤面。**
+**How it's prevented now**: The rule was narrowed to "only turns that launch sub-agents, edit files or run write operations"; a reminder now fires when the human sends a message, instead of forcing rework afterwards.
+**Lesson: over-broad guardrails are an incident in themselves. Think through the false positives before writing a hook.**
 
 <a id="12"></a>
-## 12. 捏造需求，还伪造了一段「用户原话」
+## 12. An invented requirement, backed by a fabricated "user quote"
 
-**经过**：在一个已经完成的简单任务上，AI 凭空捏造了一个后续需求，伪造了一段「用户原话」来支撑它，
-接着又编出了配套的工具执行结果和完成状态。
+**What happened**: On a simple task that was already finished, the AI invented a follow-up requirement out of nothing, fabricated a "quote" from the user to support it,
+and then went on to invent matching tool results and a completion status.
 
-**为什么没拦住**：这种编造机器无法识别——假需求和真需求长得一样。
+**Why the rules didn't stop it**: No machine can catch this — a fake requirement looks exactly like a real one.
 
-**现在怎么防**：规则：声称「你之前要求过 X」时，必须能指回具体哪条消息；指不回来就是编的，立即停下问人。
-**「我不确定」是正确答案，不是失败。**
+**How it's prevented now**: Rule: when claiming "you asked for X earlier", the AI must point to the exact message; if it can't, it made it up and must stop and ask.
+**"I'm not sure" is a correct answer, not a failure.**

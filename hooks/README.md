@@ -1,36 +1,38 @@
-# 防护脚本（Claude Code hooks）
+# Guard scripts (Claude Code hooks)
 
-这些脚本挂在 Claude Code 的钩子上，在 AI 执行命令前、调用子 AI 前后、每轮回复结束时自动检查。
-它们治的是「遗漏型」错误：每次都得做对、忘一次就出事的那种。光靠写进规则文件，AI 迟早会忘。
+> [中文](README.zh-CN.md) | English
 
-## 三种处理方式
+These scripts hook into Claude Code and run automatically: before the AI executes a command, before and after it launches a sub-agent, and at the end of every reply.
+They target *omission* errors — things that must be done right every single time, where forgetting once causes damage. Writing them into a rules file is not enough; sooner or later the AI forgets.
 
-| 方式 | 效果 | 用在哪 |
+## Three ways to respond
+
+| Response | Effect | Used for |
 |---|---|---|
-| 拦下（block / deny） | 命令不执行，AI 收到原因后自己改 | 几乎没有合法理由的操作：不带 WHERE 的删除、明文密钥、rm 删工作区外的文件 |
-| 弹窗问人（ask） | 人点同意才执行 | 合法但需要人把关的操作：推主干分支、派子 AI、丢弃未提交改动 |
-| 提醒（remind） | 不阻塞，往 AI 上下文里塞一段提醒 | 需要判断的事：子 AI 的否定结论要不要再验证 |
+| Block (block / deny) | The command does not run; the AI gets the reason and fixes it | Actions with almost no legitimate use: DELETE without WHERE, plain-text secrets, `rm` outside the workspace |
+| Ask the human (ask) | Runs only after a human approves | Legitimate actions that need a human check: pushing protected branches, launching sub-agents, discarding uncommitted work |
+| Remind (remind) | Non-blocking; injects a reminder into the AI's context | Judgment calls: should a sub-agent's negative finding be re-verified? |
 
-## 清单
+## The list
 
-| 脚本 | 挂在 | 方式 | 拦什么 |
+| Script | Runs at | Response | Catches |
 |---|---|---|---|
-| check-dangerous-sql.sh | 执行命令前 | 拦下 | 不带 WHERE 的 DELETE、TRUNCATE、DROP |
-| check-inline-secret-export.sh | 执行命令前 | 拦下 | 命令里明文写密钥 |
-| check-rm-rf-target.sh | 执行命令前 | 拦下 / 问 | 删安全目录以外的文件 |
-| check-git-checkout-discard-guard.sh | 执行命令前 | 问 | 一条命令抹掉文件里所有未提交改动 |
-| check-push-protected-branch.sh | 执行命令前 | 问 | 推送到主干分支 |
-| check-dispatch-approval.sh | 派子 AI 前 | 问 | 没经人同意就派子 AI |
-| check-agent-negative-conclusions.sh | 子 AI 返回后 | 提醒 | 子 AI 的否定结论未经验证就转告人 |
-| check-decision-tail-block.sh | 每轮回复结束 | 拦下 | 要人拍板的内容没放在回复末尾 |
-| check-no-decide-phrasing.sh | 每轮回复结束 | 拦下 | 「默认按 X 做，除非你反对」 |
-| check-defeatist-deflection.sh | 每轮回复结束 | 拦下 | 被质疑后撂挑子、宣布收工 |
+| check-dangerous-sql.sh | Before a command | Block | DELETE without WHERE, TRUNCATE, DROP |
+| check-inline-secret-export.sh | Before a command | Block | Secrets typed inline in a command |
+| check-rm-rf-target.sh | Before a command | Block / ask | Deleting files outside safe directories |
+| check-git-checkout-discard-guard.sh | Before a command | Ask | One command wiping every uncommitted change in a file |
+| check-push-protected-branch.sh | Before a command | Ask | Pushing to protected branches |
+| check-dispatch-approval.sh | Before a sub-agent launches | Ask | Launching sub-agents without human approval |
+| check-agent-negative-conclusions.sh | After a sub-agent returns | Remind | Passing on a sub-agent's negative finding without checking |
+| check-decision-tail-block.sh | End of each reply | Block | Decisions not placed at the end of the reply |
+| check-no-decide-phrasing.sh | End of each reply | Block | "I'll default to X unless you object" |
+| check-defeatist-deflection.sh | End of each reply | Block | Giving up or declaring the day over after criticism |
 
-每个脚本开头的注释写了：为什么要有它（真实事故）、怎么判断、已知盲区。
+The header comment of each script explains why it exists (the real incident), how it decides, and its known blind spots. Header comments are in Chinese; the logic is plain bash / Python.
 
-## 安装
+## Install
 
-依赖：`bash`、`jq`、`python3`（macOS 自带 python3；jq 用 `brew install jq` 安装）。
+Requires `bash`, `jq` and `python3` (python3 ships with macOS; install jq with `brew install jq`).
 
 ```bash
 mkdir -p ~/.claude/hooks
@@ -38,28 +40,28 @@ cp hooks/*.sh ~/.claude/hooks/
 chmod +x ~/.claude/hooks/*.sh
 ```
 
-然后把 [settings.example.json](settings.example.json) 里的 `hooks` 和 `env` 两段合并进你的 `~/.claude/settings.json`。
-可以只挑需要的几个装。
+Then merge the `hooks` and `env` sections of [settings.example.json](settings.example.json) into your `~/.claude/settings.json`.
+You can install just the ones you need.
 
-## 配置项
+## Configuration
 
-| 环境变量 | 默认值 | 作用 |
+| Environment variable | Default | Purpose |
 |---|---|---|
-| `PROTECTED_BRANCHES` | `main master test` | 推送前要问人的分支 |
-| `DECISION_MARK` | `▶ 待你定` | 决策块的固定标记，英文团队可改为 `▶ Your call` |
-| `SAFE_DELETE_ROOTS` | `/tmp:/private/tmp:$TMPDIR` | 这些目录「里面」的东西可以不问就删 |
-| `DISPATCH_EXEMPT_AGENTS` | 空 | 这些子 AI 类型派出时不弹窗 |
+| `PROTECTED_BRANCHES` | `main master test` | Branches that require approval before a push |
+| `DECISION_MARK` | `▶ 待你定` | The fixed marker for the decision block; English teams can use `▶ Your call` |
+| `SAFE_DELETE_ROOTS` | `/tmp:/private/tmp:$TMPDIR` | Anything *inside* these directories may be deleted without asking |
+| `DISPATCH_EXEMPT_AGENTS` | empty | Sub-agent types that can be launched without a prompt |
 
-## 自测
+## Self-test
 
 ```bash
 bash tests/run-tests.sh
 ```
 
-用模拟输入验证每个脚本「该拦的拦、该放的放」。改了脚本先跑一遍。
+Feeds simulated inputs to every script and checks that it blocks what it should and lets through what it should. Run it after any change.
 
-## 写自己的钩子时的两条经验
+## Two lessons for writing your own hooks
 
-1. **加前置闸**：只匹配危险词会误伤。比如提交说明里写了「DROP TABLE」也会被拦。
-   先确认命令真的在调用 SQL 客户端 / 真的是 git push，再检查内容。
-2. **能弹窗就别直接拒**：直接拒绝会让流程断掉，人得重新发起；弹窗让人当场决定，体验好得多。
+1. **Add a context gate.** Matching dangerous words alone causes false positives — a commit message mentioning "DROP TABLE" gets blocked too.
+   First confirm the command really invokes a SQL client, or really is a `git push`, and only then inspect its content.
+2. **Prefer asking over denying.** A hard deny breaks the flow and the human has to start over; a prompt lets them decide on the spot.
