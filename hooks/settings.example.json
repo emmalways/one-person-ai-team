@@ -1,0 +1,45 @@
+{
+  "env": {
+    "PROTECTED_BRANCHES": "main master test",
+    "DECISION_MARK": "▶ 待你定",
+    "SAFE_DELETE_ROOTS": "/tmp:/private/tmp",
+    "DISPATCH_EXEMPT_AGENTS": ""
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "~/.claude/hooks/check-dangerous-sql.sh" },
+          { "type": "command", "command": "~/.claude/hooks/check-inline-secret-export.sh" },
+          { "type": "command", "command": "~/.claude/hooks/check-git-checkout-discard-guard.sh" },
+          { "type": "command", "command": "~/.claude/hooks/check-push-protected-branch.sh" },
+          { "type": "command", "command": "~/.claude/hooks/check-rm-rf-target.sh" }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          { "type": "command", "command": "~/.claude/hooks/check-dispatch-approval.sh" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          { "type": "command", "command": "~/.claude/hooks/check-agent-negative-conclusions.sh" }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "~/.claude/hooks/check-decision-tail-block.sh" },
+          { "type": "command", "command": "~/.claude/hooks/check-no-decide-phrasing.sh" },
+          { "type": "command", "command": "~/.claude/hooks/check-defeatist-deflection.sh" }
+        ]
+      }
+    ]
+  }
+}
